@@ -7,6 +7,7 @@ import com.example.digitaldetox.data.repository.AppRepository
 import com.example.digitaldetox.data.repository.SettingsRepository
 import com.example.digitaldetox.domain.model.App
 import com.example.digitaldetox.util.AccessibilityHelper
+import com.example.digitaldetox.util.DeviceCompatHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,17 @@ class BlockedAppsViewModel @Inject constructor(
 
     fun checkAccessibilityService() {
         val enabled = AccessibilityHelper.isAccessibilityServiceEnabled(context)
-        _uiState.update { it.copy(isAccessibilityServiceEnabled = enabled) }
+        val canDrawOverlays = DeviceCompatHelper.canDrawOverlays(context)
+        val isXiaomi = DeviceCompatHelper.isXiaomiDevice()
+        val isMiuiPopupAllowed = DeviceCompatHelper.isMiuiBackgroundPopupAllowed(context)
+        _uiState.update {
+            it.copy(
+                isAccessibilityServiceEnabled = enabled,
+                canDrawOverlays = canDrawOverlays,
+                isXiaomiDevice = isXiaomi,
+                isMiuiPopupAllowed = isMiuiPopupAllowed
+            )
+        }
     }
 
     private fun loadApps() {
@@ -134,6 +145,9 @@ data class BlockedAppsUiState(
     val filterMode: FilterMode = FilterMode.ALL,
     val isLoading: Boolean = true,
     val isAccessibilityServiceEnabled: Boolean = false,
+    val canDrawOverlays: Boolean = true,
+    val isXiaomiDevice: Boolean = false,
+    val isMiuiPopupAllowed: Boolean = true,
     val isStrictProtectionEnabled: Boolean = true,
     val pendingUnblockApp: PendingUnblockApp? = null
 )

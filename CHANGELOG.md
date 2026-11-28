@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [0.5.0] - 2026-11-28
 
 ### Changed & Improved
+- **Xiaomi / MIUI / HyperOS & Android 12+ Locking Compatibility (`DeviceCompatHelper`, `AppBlockingService`, `AndroidManifest.xml`)**:
+  - Fixed `AppBlockingService` to always evict blocked apps via `GLOBAL_ACTION_HOME` before launching `MindfulInterventionActivity` / `CooldownActivity` (after a 180ms transition delay) so blocked apps cannot remain open when an OEM restricts background pop-ups.
+  - Added `typeWindowsChanged`, `flagRetrieveInteractiveWindows`, and a 1-second interactive-screen foreground window watcher to catch app launches missed from Recents or floating windows on MIUI/HyperOS.
+  - Added `SYSTEM_ALERT_WINDOW` permission and cleared `taskAffinity` on intervention/cooldown activities to avoid task collision with `MainActivity`.
+  - Added `DeviceCompatHelper` plus 1-tap UI setup prompts in `BlockedAppsScreen` and `SettingsScreen` for **Display Over Apps**, **MIUI Background Pop-ups**, **Autostart**, and **MIUI Battery Saver**.
 - **Hardened 60-Second Multi-Step Unblock Barrier (`UnblockChallengeDialog`)**:
   - Increased the mandatory unblock cooldown timer from 30 seconds to **60 seconds** (`01:00`), paused automatically if the app leaves the foreground (`ON_PAUSE` / `ON_RESUME`).
   - Upgraded the single arithmetic prompt to a **3-stage challenge**:

@@ -24,6 +24,7 @@ Milestone 1 & 2: Foundation & Core Experience (completed)
 - `CommonComponents.kt`: `CraftCard`, `CraftPillBadge`, `AnimatedSegmentedControl` with fluid sliding pill.
 - `UnblockChallengeDialog.kt`: Reusable 60-second foreground-only, dual-math + anti-paste pledge unblock barrier.
 - `AccessibilityHelper.kt`: Shared Accessibility Service status helper for Dashboard & App Guard.
+- `DeviceCompatHelper.kt`: Xiaomi/HyperOS background pop-up, overlay, Autostart, and MIUI battery compatibility helper.
 - `Color.kt` & `Theme.kt`: Modern obsidian/emerald palette (`#090A0D`, `#10B981`, `#6366F1`) with high optical contrast.
 - `Typography.kt` & `Shapes.kt`: Precision typography with optical letter-spacing and 16-28dp squircle shapes.
 - `NavHostRoot.kt`: Floating bottom dock + Apple-style `scaleIn(0.96f)` & `fadeIn` transitions.

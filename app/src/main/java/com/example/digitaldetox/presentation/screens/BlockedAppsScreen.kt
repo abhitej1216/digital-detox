@@ -49,6 +49,7 @@ import com.example.digitaldetox.ui.components.AnimatedSegmentedControl
 import com.example.digitaldetox.ui.components.CraftCard
 import com.example.digitaldetox.ui.components.UnblockChallengeDialog
 import com.example.digitaldetox.ui.components.tactilePress
+import com.example.digitaldetox.util.DeviceCompatHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -182,6 +183,72 @@ fun BlockedAppsScreen(
                             )
                         ) {
                             Text("Enable in Accessibility", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                } else if (!uiState.canDrawOverlays || (uiState.isXiaomiDevice && !uiState.isMiuiPopupAllowed)) {
+                    CraftCard(
+                        backgroundColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f),
+                        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = if (uiState.isXiaomiDevice) {
+                                    "Xiaomi / HyperOS Permissions Needed"
+                                } else {
+                                    "Overlay Permission Needed"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (uiState.isXiaomiDevice) {
+                                    "Xiaomi blocks lock screens from background unless Display Over Apps, Background Pop-ups, and Autostart are enabled."
+                                } else {
+                                    "Allow Display over other apps so Digital Detox can show the lock screen over blocked apps."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (!uiState.canDrawOverlays) {
+                                Button(
+                                    onClick = { DeviceCompatHelper.openOverlayPermissionSettings(context) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .tactilePress(scale = 0.97f),
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error
+                                    )
+                                ) {
+                                    Text("Allow Display Over Apps", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            if (uiState.isXiaomiDevice && !uiState.isMiuiPopupAllowed) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { DeviceCompatHelper.openMiuiPermissions(context) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .tactilePress(scale = 0.97f),
+                                        shape = CircleShape
+                                    ) {
+                                        Text("Background Pop-ups", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { DeviceCompatHelper.openMiuiAutostart(context) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .tactilePress(scale = 0.97f),
+                                        shape = CircleShape
+                                    ) {
+                                        Text("Autostart", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

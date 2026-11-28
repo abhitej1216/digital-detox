@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.digitaldetox.data.repository.SettingsRepository
 import com.example.digitaldetox.util.BatteryOptimizationHelper
+import com.example.digitaldetox.util.DeviceCompatHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +30,17 @@ class SettingsViewModel @Inject constructor(
 
     fun checkBatteryOptimizationStatus() {
         val isIgnored = BatteryOptimizationHelper.isBatteryOptimizationIgnored(context)
-        _uiState.update { it.copy(isBatteryOptimizationIgnored = isIgnored) }
+        val canDrawOverlays = DeviceCompatHelper.canDrawOverlays(context)
+        val isXiaomi = DeviceCompatHelper.isXiaomiDevice()
+        val isMiuiPopupAllowed = DeviceCompatHelper.isMiuiBackgroundPopupAllowed(context)
+        _uiState.update {
+            it.copy(
+                isBatteryOptimizationIgnored = isIgnored,
+                canDrawOverlays = canDrawOverlays,
+                isXiaomiDevice = isXiaomi,
+                isMiuiPopupAllowed = isMiuiPopupAllowed
+            )
+        }
     }
 
     private fun loadSettings() {
@@ -45,6 +56,9 @@ class SettingsViewModel @Inject constructor(
             val blockingMethod = repository.getString("blocking_method", "Strict")
             val strictUnblockProtection = repository.getBoolean("strict_unblock_protection", true)
             val isBatteryOptimizationIgnored = BatteryOptimizationHelper.isBatteryOptimizationIgnored(context)
+            val canDrawOverlays = DeviceCompatHelper.canDrawOverlays(context)
+            val isXiaomi = DeviceCompatHelper.isXiaomiDevice()
+            val isMiuiPopupAllowed = DeviceCompatHelper.isMiuiBackgroundPopupAllowed(context)
 
             _uiState.update {
                 it.copy(
@@ -58,6 +72,9 @@ class SettingsViewModel @Inject constructor(
                     blockingMethod = blockingMethod,
                     strictUnblockProtection = strictUnblockProtection,
                     isBatteryOptimizationIgnored = isBatteryOptimizationIgnored,
+                    canDrawOverlays = canDrawOverlays,
+                    isXiaomiDevice = isXiaomi,
+                    isMiuiPopupAllowed = isMiuiPopupAllowed,
                     isLoading = false
                 )
             }
@@ -166,6 +183,9 @@ data class SettingsUiState(
     val blockingMethod: String = "Strict",
     val strictUnblockProtection: Boolean = true,
     val isBatteryOptimizationIgnored: Boolean = true,
+    val canDrawOverlays: Boolean = true,
+    val isXiaomiDevice: Boolean = false,
+    val isMiuiPopupAllowed: Boolean = true,
     val pendingProtectionChange: PendingProtectionChange? = null,
     val isLoading: Boolean = true
 )

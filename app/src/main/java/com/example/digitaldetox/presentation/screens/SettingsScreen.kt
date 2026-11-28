@@ -45,6 +45,7 @@ import com.example.digitaldetox.ui.components.CraftPillBadge
 import com.example.digitaldetox.ui.components.UnblockChallengeDialog
 import com.example.digitaldetox.ui.components.tactilePress
 import com.example.digitaldetox.util.BatteryOptimizationHelper
+import com.example.digitaldetox.util.DeviceCompatHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -581,6 +582,111 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Overlay / Lock Screen Pop-up Permission
+                if (!uiState.canDrawOverlays) {
+                    CraftCard(
+                        backgroundColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+                        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Display Over Other Apps",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Required on Android 12+ and Xiaomi/HyperOS so Mindful Pause and Cooldown screens can appear over blocked apps.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = { DeviceCompatHelper.openOverlayPermissionSettings(context) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .tactilePress(scale = 0.97f),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text("Allow Display Over Apps", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+
+                // Xiaomi / MIUI / HyperOS Specific Reliability Card
+                if (uiState.isXiaomiDevice) {
+                    val miuiReady = uiState.isMiuiPopupAllowed && uiState.canDrawOverlays
+                    CraftCard(
+                        backgroundColor = if (miuiReady) {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f)
+                        },
+                        borderColor = if (miuiReady) {
+                            MaterialTheme.colorScheme.outlineVariant
+                        } else {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+                        }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Xiaomi / HyperOS Setup",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                CraftPillBadge(
+                                    text = if (miuiReady) "Pop-ups Allowed" else "Action Needed",
+                                    indicatorColor = if (miuiReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Text(
+                                text = "On Xiaomi, Redmi, and POCO phones, enable 'Display pop-up windows while running in the background', 'Autostart', and set Battery Saver to 'No restrictions'.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = { DeviceCompatHelper.openMiuiPermissions(context) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .tactilePress(scale = 0.97f),
+                                shape = CircleShape
+                            ) {
+                                Text("1. Open Other Permissions (Background Pop-ups)", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { DeviceCompatHelper.openMiuiAutostart(context) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .tactilePress(scale = 0.97f),
+                                    shape = CircleShape
+                                ) {
+                                    Text("2. Autostart", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = { DeviceCompatHelper.openMiuiBatterySaver(context) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .tactilePress(scale = 0.97f),
+                                    shape = CircleShape
+                                ) {
+                                    Text("3. MIUI Battery", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }

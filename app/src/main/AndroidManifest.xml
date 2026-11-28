@@ -3,6 +3,7 @@
     package="com.example.digitaldetox">
 
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -40,6 +41,7 @@
             android:name=".presentation.intervention.MindfulInterventionActivity"
             android:exported="false"
             android:launchMode="singleTask"
+            android:taskAffinity=""
             android:theme="@style/Theme.DigitalDetox"
             android:excludeFromRecents="true"
             android:noHistory="true" />
@@ -48,6 +50,7 @@
             android:name=".presentation.intervention.CooldownActivity"
             android:exported="false"
             android:launchMode="singleTask"
+            android:taskAffinity=""
             android:theme="@style/Theme.DigitalDetox"
             android:excludeFromRecents="true"
             android:noHistory="true" />
