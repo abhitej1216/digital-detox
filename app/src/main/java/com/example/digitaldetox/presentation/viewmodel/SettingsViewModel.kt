@@ -51,6 +51,7 @@ class SettingsViewModel @Inject constructor(
             val dailyOpenLimit = repository.getInt("daily_open_limit", 5)
 
             val nightMode = repository.getBoolean("night_mode", false)
+            val protectPaymentApps = repository.getBoolean("protect_payment_apps", true)
             val studyTarget = repository.getInt("study_target", 120)
             val workTarget = repository.getInt("work_target", 240)
             val blockingMethod = repository.getString("blocking_method", "Strict")
@@ -67,6 +68,7 @@ class SettingsViewModel @Inject constructor(
                     cooldownMinutes = cooldownMinutes,
                     dailyOpenLimit = dailyOpenLimit,
                     nightMode = nightMode,
+                    protectPaymentApps = protectPaymentApps,
                     studyTarget = studyTarget.toString(),
                     workTarget = workTarget.toString(),
                     blockingMethod = blockingMethod,
@@ -112,6 +114,11 @@ class SettingsViewModel @Inject constructor(
         }
         _uiState.update { it.copy(nightMode = enabled) }
         viewModelScope.launch { repository.saveBoolean("night_mode", enabled) }
+    }
+
+    fun onProtectPaymentAppsChanged(enabled: Boolean) {
+        _uiState.update { it.copy(protectPaymentApps = enabled) }
+        viewModelScope.launch { repository.saveBoolean("protect_payment_apps", enabled) }
     }
 
     fun onStrictUnblockProtectionChanged(enabled: Boolean) {
@@ -178,6 +185,7 @@ data class SettingsUiState(
     val cooldownMinutes: Int = 30,
     val dailyOpenLimit: Int = 5,
     val nightMode: Boolean = false,
+    val protectPaymentApps: Boolean = true,
     val studyTarget: String = "120",
     val workTarget: String = "240",
     val blockingMethod: String = "Strict",

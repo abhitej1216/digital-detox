@@ -1,19 +1,21 @@
 package com.example.digitaldetox.service
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import com.example.digitaldetox.data.repository.AppRepository
 import com.example.digitaldetox.data.repository.SettingsRepository
+import com.example.digitaldetox.data.repository.UsageStatsRepository
 import com.example.digitaldetox.presentation.intervention.CooldownActivity
 import com.example.digitaldetox.presentation.intervention.MindfulInterventionActivity
 import com.example.digitaldetox.util.DeviceCompatHelper
+import com.example.digitaldetox.util.PaymentAppHelper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,10 +37,14 @@ class AppBlockingService : AccessibilityService() {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var usageStatsRepository: UsageStatsRepository
+
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var blockedPackageNames: Set<String> = emptySet()
     private var isNightModeEnabled: Boolean = false
     private var isOneSecEnabled: Boolean = true
+    private var isPaymentProtectionEnabled: Boolean = true
     private var dailyOpenLimit: Int = 5
     private var microSessionMinutes: Int = 5
     private var cooldownMinutes: Int = 30
@@ -46,6 +52,9 @@ class AppBlockingService : AccessibilityService() {
     private var currentForegroundPackage: String? = null
     private var lastInterceptedPackage: String? = null
     private var lastInterceptTime: Long = 0L
+
+    private var lastScopedAllApps: Boolean? = null
+    private var lastScopedPackages: Set<String>? = null
 
     private var sessionWatcherJob: Job? = null
     private var foregroundWatcherJob: Job? = null
@@ -56,19 +65,28 @@ class AppBlockingService : AccessibilityService() {
         serviceScope.launch {
             val initialBlockedApps = appRepository.getBlockedApps()
             blockedPackageNames = initialBlockedApps.map { it.packageName }.toSet()
+            updateAccessibilityScopeIfNeeded()
 
             appRepository.getBlockedAppsFlow().collect { apps ->
                 blockedPackageNames = apps.map { it.packageName }.toSet()
+                updateAccessibilityScopeIfNeeded()
             }
         }
         serviceScope.launch {
             settingsRepository.getBooleanFlow("night_mode", false).collect { enabled ->
                 isNightModeEnabled = enabled
+                updateAccessibilityScopeIfNeeded()
             }
         }
         serviceScope.launch {
             settingsRepository.getBooleanFlow("one_sec_enabled", true).collect { enabled ->
                 isOneSecEnabled = enabled
+            }
+        }
+        serviceScope.launch {
+            settingsRepository.getBooleanFlow("protect_payment_apps", true).collect { enabled ->
+                isPaymentProtectionEnabled = enabled
+                updateAccessibilityScopeIfNeeded()
             }
         }
         serviceScope.launch {
@@ -91,8 +109,53 @@ class AppBlockingService : AccessibilityService() {
     }
 
     /**
-     * Fallback watcher for OEMs (especially Xiaomi MIUI/HyperOS) that suppress
-     * TYPE_WINDOW_STATE_CHANGED when resuming apps from Recents or floating windows.
+     * Dynamically limits AccessibilityServiceInfo.packageNames to only blocked apps
+     * (plus launcher) outside active Nighttime Detox hours, so Digital Detox does not
+     * attach to UPI/payment/banking apps.
+     */
+    @Synchronized
+    private fun updateAccessibilityScopeIfNeeded() {
+        val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val isNightTime = currentHour >= 22 || currentHour < 7
+        val shouldMonitorAllApps = isNightModeEnabled && isNightTime
+
+        val targetPackages: Set<String>? = if (shouldMonitorAllApps) {
+            null
+        } else {
+            val filteredBlocked = if (isPaymentProtectionEnabled) {
+                blockedPackageNames.filterNot { PaymentAppHelper.isPaymentOrBankingApp(it) }
+            } else {
+                blockedPackageNames
+            }
+            val scoped = filteredBlocked.toMutableSet()
+            getDefaultLauncherPackage()?.let { scoped.add(it) }
+            if (scoped.isEmpty()) setOf(packageName) else scoped
+        }
+
+        if (lastScopedAllApps == shouldMonitorAllApps && lastScopedPackages == targetPackages) {
+            return
+        }
+
+        lastScopedAllApps = shouldMonitorAllApps
+        lastScopedPackages = targetPackages
+
+        serviceScope.launch(Dispatchers.Main) {
+            try {
+                val info = serviceInfo ?: return@launch
+                info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+                info.flags = AccessibilityServiceInfo.DEFAULT
+                info.notificationTimeout = 50
+                info.packageNames = targetPackages?.toTypedArray()
+                serviceInfo = info
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * Lightweight fallback watcher using UsageStatsManager.queryEvents() when Usage Access
+     * is granted, avoiding Accessibility window-content inspection that triggers banking blocks.
      */
     private fun startForegroundWindowWatcher() {
         foregroundWatcherJob?.cancel()
@@ -100,10 +163,12 @@ class AppBlockingService : AccessibilityService() {
         foregroundWatcherJob = serviceScope.launch {
             while (isActive) {
                 delay(1000L)
+                updateAccessibilityScopeIfNeeded()
                 if (powerManager?.isInteractive == false) continue
                 if (blockedPackageNames.isEmpty() && !isNightModeEnabled) continue
 
-                val topPackage = getTopApplicationPackage() ?: continue
+                val topPackage = usageStatsRepository.getRecentForegroundPackage(windowMillis = 3000L)
+                    ?: continue
                 handleForegroundPackage(topPackage)
             }
         }
@@ -111,36 +176,10 @@ class AppBlockingService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
-        val packageName = when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                event.packageName?.toString() ?: getTopApplicationPackage()
-            }
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
-                getTopApplicationPackage()
-            }
-            else -> null
-        } ?: return
-
+        val packageName = event.packageName?.toString() ?: return
         handleForegroundPackage(packageName)
-    }
-
-    private fun getTopApplicationPackage(): String? {
-        return try {
-            val appWindowPkg = windows
-                ?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-                ?.maxByOrNull { it.layer }
-                ?.root
-                ?.packageName
-                ?.toString()
-            appWindowPkg ?: rootInActiveWindow?.packageName?.toString()
-        } catch (_: Exception) {
-            try {
-                rootInActiveWindow?.packageName?.toString()
-            } catch (_: Exception) {
-                null
-            }
-        }
     }
 
     @Synchronized
@@ -153,7 +192,15 @@ class AppBlockingService : AccessibilityService() {
             currentForegroundPackage = packageName
             return
         }
-        if (isIgnoredSystemShell(packageName)) return
+        if (isIgnoredSystemShell(packageName) ||
+            PaymentAppHelper.isSystemPaymentOrAuthOverlay(packageName)
+        ) {
+            return
+        }
+        if (isPaymentProtectionEnabled && PaymentAppHelper.isPaymentOrBankingApp(packageName)) {
+            currentForegroundPackage = packageName
+            return
+        }
 
         currentForegroundPackage = packageName
 
@@ -275,8 +322,9 @@ class AppBlockingService : AccessibilityService() {
             if (remainingMs > 0) {
                 delay(remainingMs)
             }
-            // If the user is still in the app when the session expires:
-            val topNow = getTopApplicationPackage()
+            val topNow = usageStatsRepository.getRecentForegroundPackage(
+                windowMillis = microSessionMinutes * 60_000L + 15_000L
+            )
             val stillInBlockedApp = if (topNow != null) {
                 topNow == packageName
             } else {
@@ -301,15 +349,19 @@ class AppBlockingService : AccessibilityService() {
             packageName == "android"
     }
 
-    private fun isHomeLauncher(packageName: String): Boolean {
-        if (packageName == "com.miui.home") return true
+    private fun getDefaultLauncherPackage(): String? {
         return try {
             val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             val resolveInfo = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            resolveInfo?.activityInfo?.packageName == packageName
+            resolveInfo?.activityInfo?.packageName
         } catch (_: Exception) {
-            false
+            null
         }
+    }
+
+    private fun isHomeLauncher(packageName: String): Boolean {
+        if (packageName == "com.miui.home") return true
+        return getDefaultLauncherPackage() == packageName
     }
 
     private fun isSystemApp(packageName: String): Boolean {

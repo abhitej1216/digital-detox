@@ -1,6 +1,7 @@
 package com.example.digitaldetox.data.repository
 
 import android.app.AppOpsManager
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Build
@@ -67,5 +68,39 @@ class UsageStatsRepository @Inject constructor(
                 totalAppUsageMinutes = totalUsageMinutes,
             )
         )
+    }
+
+    /**
+     * Returns the most recently resumed foreground package within [windowMillis]
+     * when PACKAGE_USAGE_STATS permission is granted, avoiding Accessibility
+     * window-content inspection that triggers banking/payment app blocks.
+     */
+    fun getRecentForegroundPackage(windowMillis: Long = 3000L): String? {
+        if (!hasUsageStatsPermission()) return null
+        return try {
+            val endTime = System.currentTimeMillis()
+            val startTime = endTime - windowMillis
+            val events = usageStatsManager.queryEvents(startTime, endTime) ?: return null
+            val event = UsageEvents.Event()
+            val targetType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                UsageEvents.Event.ACTIVITY_RESUMED
+            } else {
+                @Suppress("DEPRECATION")
+                UsageEvents.Event.MOVE_TO_FOREGROUND
+            }
+
+            var latestPackage: String? = null
+            var latestTimestamp = 0L
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if (event.eventType == targetType && event.timeStamp >= latestTimestamp) {
+                    latestTimestamp = event.timeStamp
+                    latestPackage = event.packageName
+                }
+            }
+            latestPackage
+        } catch (_: Exception) {
+            null
+        }
     }
 }

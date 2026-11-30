@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [0.5.0] - 2026-11-28
 
 ### Changed & Improved
+- **Payment, UPI & Banking App Compatibility (`PaymentAppHelper`, `AppBlockingService`, `UsageStatsRepository`)**:
+  - Set `android:canRetrieveWindowContent="false"` and removed `flagRetrieveInteractiveWindows` in `accessibility_service_config.xml` so banking and UPI apps do not flag Digital Detox for screen-content scraping.
+  - Added dynamic `AccessibilityServiceInfo.packageNames` scoping outside active Nighttime Detox hours so Digital Detox only attaches to explicitly blocked apps instead of all device packages.
+  - Replaced window-content polling with `UsageStatsRepository.getRecentForegroundPackage()` (`UsageStatsManager.queryEvents`) when Usage Access is granted.
+  - Added `PaymentAppHelper` and a `Protect Payment & Banking` toggle (enabled by default in `SettingsScreen`) to exclude UPI, wallet, banking apps, and system biometric/intent overlays from blocking and Nighttime Detox, plus a quick Accessibility shortcut card for ultra-strict bank apps.
 - **Xiaomi / MIUI / HyperOS & Android 12+ Locking Compatibility (`DeviceCompatHelper`, `AppBlockingService`, `AndroidManifest.xml`)**:
   - Fixed `AppBlockingService` to always evict blocked apps via `GLOBAL_ACTION_HOME` before launching `MindfulInterventionActivity` / `CooldownActivity` (after a 180ms transition delay) so blocked apps cannot remain open when an OEM restricts background pop-ups.
   - Added `typeWindowsChanged`, `flagRetrieveInteractiveWindows`, and a 1-second interactive-screen foreground window watcher to catch app launches missed from Recents or floating windows on MIUI/HyperOS.
